@@ -1,0 +1,356 @@
+openapi: 3.0.0
+info:
+  title: IOE 库存管理系统 API
+  description: IOE 库存管理系统的 API 定义，包含商品查询、会员搜索、条码识别等功能。
+  version: 1.0.0
+servers:
+  - url: /api
+    description: 当前服务器
+
+paths:
+  /barcode/lookup/:
+    get:
+      summary: 查询条码信息
+      description: 先查询数据库，如果不存在再调用外部 API 查询商品信息。
+      parameters:
+        - name: barcode
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 商品条码
+      responses:
+        '200':
+          description: 成功返回商品信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  exists:
+                    type: boolean
+                  product_id:
+                    type: integer
+                  name:
+                    type: string
+                  price:
+                    type: number
+                  stock:
+                    type: integer
+                  category:
+                    type: string
+                  specification:
+                    type: string
+                  manufacturer:
+                    type: string
+                  description:
+                    type: string
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    description: 外部 API 返回的原始数据（如果本地不存在）
+
+  /barcode/scan/:
+    get:
+      summary: 条码扫描页面
+      description: 用于测试条码扫描功能的 HTML 页面。
+      responses:
+        '200':
+          description: 成功返回 HTML 页面
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /product/barcode/{barcode}/:
+    get:
+      summary: 根据条码查询商品信息
+      parameters:
+        - name: barcode
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 商品条码
+      responses:
+        '200':
+          description: 成功返回商品信息
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SingleProductResponse'
+                  - $ref: '#/components/schemas/MultipleProductsResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+  /product/search/barcode/{barcode}/:
+    get:
+      summary: 根据条码搜索商品信息（别名）
+      parameters:
+        - name: barcode
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 商品条码
+      responses:
+        '200':
+          description: 成功返回商品信息
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SingleProductResponse'
+                  - $ref: '#/components/schemas/MultipleProductsResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+  /product/search/:
+    get:
+      summary: 搜索商品 API
+      description: 通过名称或其他字段模糊搜索商品。
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+          description: 搜索关键词
+      responses:
+        '200':
+          description: 成功返回商品列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                        price:
+                          type: number
+                        stock:
+                          type: number
+                        barcode:
+                          type: string
+                        spec:
+                          type: string
+                        category:
+                          type: string
+                  count:
+                    type: integer
+                  message:
+                    type: string
+
+  /member/search/{phone}/:
+    get:
+      summary: 根据手机号搜索会员
+      description: 支持精确匹配和模糊匹配手机号或姓名。
+      parameters:
+        - name: phone
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 会员手机号或姓名
+      responses:
+        '200':
+          description: 成功返回会员信息
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SingleMemberResponse'
+                  - $ref: '#/components/schemas/MultipleMembersResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+  /system/backup/manual-backup/:
+    post:
+      summary: 手动备份数据库
+      responses:
+        '200':
+          description: 备份成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  backup_name:
+                    type: string
+                  message:
+                    type: string
+        '500':
+          description: 备份失败
+        '405':
+          description: 请求方法错误
+
+  /members/add-ajax/:
+    post:
+      summary: AJAX 添加会员
+      description: 用于在销售过程中快速添加会员。
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - name
+                - phone
+              properties:
+                name:
+                  type: string
+                phone:
+                  type: string
+                email:
+                  type: string
+      responses:
+        '200':
+          description: 成功创建会员
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  member_id:
+                    type: integer
+                  member_name:
+                    type: string
+                  member_phone:
+                    type: string
+                  member_level:
+                    type: string
+                  member_balance:
+                    type: number
+                  member_points:
+                    type: integer
+                  message:
+                    type: string
+
+components:
+  schemas:
+    SingleProductResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        multiple_matches:
+          type: boolean
+        product_id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: number
+        stock:
+          type: number
+        category:
+          type: string
+        specification:
+          type: string
+        manufacturer:
+          type: string
+
+    MultipleProductsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        multiple_matches:
+          type: boolean
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id:
+                type: integer
+              name:
+                type: string
+              price:
+                type: number
+              barcode:
+                type: string
+              stock:
+                type: number
+              category:
+                type: string
+
+    SingleMemberResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        multiple_matches:
+          type: boolean
+        member_id:
+          type: integer
+        member_name:
+          type: string
+        member_phone:
+          type: string
+        member_level:
+          type: string
+        discount_rate:
+          type: number
+        member_balance:
+          type: number
+        member_points:
+          type: integer
+        member_gender:
+          type: string
+        member_birthday:
+          type: string
+        member_total_spend:
+          type: number
+        member_purchase_count:
+          type: integer
+
+    MultipleMembersResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        multiple_matches:
+          type: boolean
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              member_id:
+                type: integer
+              member_name:
+                type: string
+              member_phone:
+                type: string
+              member_level:
+                type: string
+              discount_rate:
+                type: number
+              member_balance:
+                type: number
+              member_points:
+                type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
